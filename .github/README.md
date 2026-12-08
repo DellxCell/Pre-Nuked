@@ -10,7 +10,7 @@ A Custom Survival map for **Black Ops 7 Zombies**, made for **Kronos**.
 
 ## Download
 
-Get the zip from **[Releases](https://github.com/DellxCell/Pre-Nuked/releases)** and follow [Install](#install) below. It's also submitted to the Kronos Workshop ([pull request](PR_URL)); once it's approved you can install it from there.
+Get the zip from **[Releases](https://github.com/DellxCell/Pre-Nuked/releases)** and follow [Install](#install) below. It's also submitted to the Kronos Workshop ([pull request](https://github.com/Divity/kronos-data/pull/60)); once it's approved you can install it from there.
 
 | Mode | Where to find it | Players |
 | --- | --- | --- |
