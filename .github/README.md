@@ -1,8 +1,8 @@
 # Pre-Nuked
 
-A Custom Survival map for **Black Ops 7 Zombies**, made for **Kronos**.
-
 You’ve seen what’s left of this street. Now face what came before the blast. Play it in Survival or Cursed Survival, solo or with a squad of up to 4.
+
+A Custom Survival map for **Black Ops 7 Zombies**, made for **Kronos**.
 
 ![The Welcome to Nuketown sign in front of the green house](../Screenshots/welcome-sign.jpg)
 
