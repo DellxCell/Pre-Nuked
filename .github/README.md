@@ -1,12 +1,10 @@
-<p align="center"><img src="../assets/logo.svg" width="96" alt="Pre-Nuked logo"></p>
-
 # Pre-Nuked
 
 A Custom Survival map for **Black Ops 7 Zombies**, made for **Kronos**.
 
 Paradox Junction before the blast. The stock game's Nuked map is the ruined future; Pre-Nuked is the intact neighborhood. Play it in Survival or Cursed Survival, solo or with a squad of up to 4.
 
-![The school bus in the intact cul-de-sac](../Screenshots/cul-de-sac.jpg)
+![The Welcome to Nuketown sign in front of the green house](../Screenshots/welcome-sign.jpg)
 
 **Website:** https://dellxcell.github.io/Pre-Nuked/
 
