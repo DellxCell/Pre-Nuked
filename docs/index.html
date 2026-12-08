@@ -53,6 +53,8 @@ a.get { font: 600 14px var(--body); color: #0b0710; text-decoration: none; backg
 a.src { font: 500 14px var(--body); color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 10px; padding: 9px 15px; }
 a.src:hover { border-color: var(--accent); }
 a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+a.back { display: inline-flex; align-items: center; gap: 6px; font: 500 13px var(--body); color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px; margin-bottom: 18px; }
+a.back:hover { color: var(--text); border-color: var(--accent); }
 .get-note { color: var(--muted); font-size: 13px; }
 .get-note a { color: var(--accent-hi); }
 .hero { margin: 0; }
@@ -90,6 +92,7 @@ footer a:hover { color: var(--text); }
 <main>
   <header>
     <div style="min-width:0;flex:1">
+      <a class="back" href="https://dellxcell.github.io/"><span aria-hidden="true">&larr;</span> All of DellxCell's Kronos mods</a>
       <h1><span>Pre-<span class="hl">Nuked</span></span><span class="ver">1.0</span></h1>
       <p class="tag">You’ve seen what’s left of this street. Now face what came before the blast. Play it in Survival or Cursed Survival, solo or with a squad of up to 4. A Custom Survival map for Black Ops 7 Zombies, made for Kronos.</p>
       <div class="promise"><span>Survival and Cursed Survival</span><span>Solo or a squad of 4</span><span>No game files replaced</span><span>Free</span></div>
@@ -165,6 +168,7 @@ footer a:hover { color: var(--text); }
   <footer>
     <span>Black Ops 7 + Kronos</span>
     <span>Made by <b>DellxCell</b> (The Hamster)</span>
+    <span><a href="https://dellxcell.github.io/">All of DellxCell's Kronos mods</a></span>
     <span><a href="https://github.com/DellxCell/Pre-Nuked">Source code and releases on GitHub</a></span>
     <span>Fan-made. Not affiliated with the Kronos team or Activision.</span>
   </footer>
