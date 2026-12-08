@@ -7,7 +7,7 @@
 <meta name="description" content="You’ve seen what’s left of this street. Now face what came before the blast.">
 <meta property="og:title" content="Pre-Nuked 1.0">
 <meta property="og:description" content="You’ve seen what’s left of this street. Now face what came before the blast.">
-<meta property="og:image" content="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/cul-de-sac.jpg">
+<meta property="og:image" content="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/welcome-sign.jpg">
 <meta property="og:url" content="https://dellxcell.github.io/Pre-Nuked/">
 <meta name="theme-color" content="#f59e0b">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
@@ -54,6 +54,7 @@ a.src { font: 500 14px var(--body); color: var(--text); text-decoration: none; b
 a.src:hover { border-color: var(--accent); }
 a:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
 .get-note { color: var(--muted); font-size: 13px; }
+.get-note a { color: var(--accent-hi); }
 .hero { margin: 0; }
 .hero img { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; display: block; border-radius: 14px; border: 1px solid var(--line); }
 .new { border: 1px solid rgba(var(--accent-rgb), .4); border-radius: 14px; padding: 20px 22px; background: linear-gradient(135deg, rgba(var(--accent-rgb), .10), rgba(var(--accent-rgb), .03) 60%), var(--panel); }
@@ -67,9 +68,9 @@ ul.feats { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
 .feats li { display: grid; gap: 2px; padding-left: 14px; border-left: 2px solid var(--line); min-width: 0; }
 .feats b { font-weight: 600; }
 .feats span { color: var(--muted); font-size: 14px; }
-.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px; }
+.shots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .shots figure { margin: 0; display: grid; gap: 6px; }
-.shots img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; border-radius: 10px; border: 1px solid var(--line); }
+.shots img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; border-radius: 10px; border: 1px solid var(--line); }
 .shots figcaption { color: var(--muted); font-size: 13px; }
 .start { display: grid; gap: 10px; }
 .start ol, .start ul { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 6px; }
@@ -81,6 +82,7 @@ footer a:hover { color: var(--text); }
 @media (max-width: 560px) {
   body { padding-block: 28px 32px; }
   h1 { font-size: 32px; }
+  .shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>
 </head>
@@ -89,25 +91,26 @@ footer a:hover { color: var(--text); }
   <header>
     <div style="min-width:0;flex:1">
       <h1><span>Pre-<span class="hl">Nuked</span></span><span class="ver">1.0</span></h1>
-      <p class="tag">You’ve seen what’s left of this street. Now face what came before the blast.</p>
+      <p class="tag">You’ve seen what’s left of this street. Now face what came before the blast. Play it in Survival or Cursed Survival, solo or with a squad of up to 4. A Custom Survival map for Black Ops 7 Zombies, made for Kronos.</p>
       <div class="promise"><span>Survival and Cursed Survival</span><span>Solo or a squad of 4</span><span>No game files replaced</span><span>Free</span></div>
       <div class="cta">
         <a class="get" href="https://github.com/DellxCell/Pre-Nuked/releases/latest">Download</a>
         <a class="src" href="https://github.com/DellxCell/Pre-Nuked">Source code</a>
-        <span class="get-note">Kronos Workshop listing waiting for approval.</span>
+        <span class="get-note">Kronos Workshop listing <a href="https://github.com/Divity/kronos-data/pull/60">waiting for approval</a>.</span>
       </div>
     </div>
   </header>
 
-  <figure class="hero"><img src="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/cul-de-sac.jpg" alt="The school bus in the intact cul-de-sac"></figure>
+  <figure class="hero"><img src="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/welcome-sign.jpg" alt="The Welcome to Nuketown sign in front of the green house"></figure>
   <section class="new">
     <h2>In the neighborhood</h2>
     <p class="where">The whole map in the intact timeline, never in the ruins</p>
     <ul class="feats">
-      <li><b>Pack-a-Punch</b><span>Find the truck keys in the Yellow House backyard, use them on the truck, then shoot the glowing knots above the street.</span></li>
+      <li><b>The intact neighborhood</b><span>You start in the cul-de-sac and stay there. Zombies, the Mystery Box and the perks are never in the ruins.</span></li>
+      <li><b>Pack-a-Punch</b><span>Find the truck keys in the Yellow House backyard, use them on the truck, then shoot the glowing knots above the street to bring Pack-a-Punch down into the neighborhood.</span></li>
       <li><b>Der Wunderfizz</b><span>In a driveway, against the garage wall.</span></li>
       <li><b>Rampage Inducer</b><span>On the workbench by the truck. Turn it on when you want the rounds to speed up.</span></li>
-      <li><b>Sundergat</b><span>The Blundergat is in the Mystery Box. The workbench already has its three souls.</span></li>
+      <li><b>Sundergat</b><span>The Blundergat is in the Mystery Box. Bring it to the workbench, which already has its three souls, and leave with the Sundergat.</span></li>
     </ul>
   </section>
 
@@ -136,9 +139,10 @@ footer a:hover { color: var(--text); }
   <section>
     <h2>Screenshots</h2>
     <div class="shots">
-    <figure><img loading="lazy" src="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/yellow-house-deck.jpg" alt="The deck and backyard of the Yellow House"><figcaption>The Yellow House deck</figcaption></figure>
-    <figure><img loading="lazy" src="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/living-room.jpg" alt="A living room in the neighborhood"><figcaption>Inside a house</figcaption></figure>
-    <figure><img loading="lazy" src="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/backyard.jpg" alt="A backyard at the edge of the neighborhood"><figcaption>A backyard at the edge of town</figcaption></figure>
+    <figure><img loading="lazy" src="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/pack-a-punch.jpg" alt="The glowing storm knots above the street that bring Pack-a-Punch down"><figcaption>Pack-a-Punch: the knots above the street</figcaption></figure>
+    <figure><img loading="lazy" src="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/wunderfizz.jpg" alt="Der Wunderfizz in a driveway, against the garage wall"><figcaption>Der Wunderfizz against the garage wall</figcaption></figure>
+    <figure><img loading="lazy" src="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/rampage-inducer.jpg" alt="The Rampage Inducer on the workbench by the truck"><figcaption>Rampage Inducer by the truck</figcaption></figure>
+    <figure><img loading="lazy" src="https://raw.githubusercontent.com/DellxCell/Pre-Nuked/main/Screenshots/sundergat-workbench.jpg" alt="The Sundergat workbench with its chalkboard"><figcaption>Sundergat workbench</figcaption></figure>
     </div>
   </section>
   <section class="start">
