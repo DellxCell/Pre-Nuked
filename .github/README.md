@@ -34,9 +34,13 @@ Get the zip from **[Releases](https://github.com/DellxCell/Pre-Nuked/releases)**
 
 ## Screenshots
 
-| Pack-a-Punch: the knots above the street | Sundergat workbench | Rampage Inducer by the truck |
-| --- | --- | --- |
-| ![The glowing storm knots above the street that bring Pack-a-Punch down](../Screenshots/pack-a-punch.jpg) | ![The Sundergat workbench with its chalkboard](../Screenshots/sundergat-workbench.jpg) | ![The Rampage Inducer on the workbench by the truck](../Screenshots/rampage-inducer.jpg) |
+| Pack-a-Punch: the knots above the street | Der Wunderfizz against the garage wall |
+| --- | --- |
+| ![The glowing storm knots above the street that bring Pack-a-Punch down](../Screenshots/pack-a-punch.jpg) | ![Der Wunderfizz in a driveway, against the garage wall](../Screenshots/wunderfizz.jpg) |
+
+| Rampage Inducer by the truck | Sundergat workbench |
+| --- | --- |
+| ![The Rampage Inducer on the workbench by the truck](../Screenshots/rampage-inducer.jpg) | ![The Sundergat workbench with its chalkboard](../Screenshots/sundergat-workbench.jpg) |
 
 ## Requirements
 
