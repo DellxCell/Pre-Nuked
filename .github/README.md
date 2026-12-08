@@ -34,11 +34,9 @@ Get the zip from **[Releases](https://github.com/DellxCell/Pre-Nuked/releases)**
 
 ## Screenshots
 
-| The Yellow House deck | Inside a house |
-| --- | --- |
-| ![The deck and backyard of the Yellow House](../Screenshots/yellow-house-deck.jpg) | ![A living room in the neighborhood](../Screenshots/living-room.jpg) |
-
-![A backyard at the edge of the neighborhood](../Screenshots/backyard.jpg)
+| Pack-a-Punch: the knots above the street | Sundergat workbench | Rampage Inducer by the truck |
+| --- | --- | --- |
+| ![The glowing storm knots above the street that bring Pack-a-Punch down](../Screenshots/pack-a-punch.jpg) | ![The Sundergat workbench with its chalkboard](../Screenshots/sundergat-workbench.jpg) | ![The Rampage Inducer on the workbench by the truck](../Screenshots/rampage-inducer.jpg) |
 
 ## Requirements
 
