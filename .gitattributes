@@ -1,0 +1,4 @@
+*.png binary
+*.jpg binary
+pre_nuked/** -text
+pre_nuked_stock_save/** -text
