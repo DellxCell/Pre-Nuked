@@ -2,7 +2,7 @@
 
 A Custom Survival map for **Black Ops 7 Zombies**, made for **Kronos**.
 
-Paradox Junction before the blast. The stock game's Nuked map is the ruined future; Pre-Nuked is the intact neighborhood. Play it in Survival or Cursed Survival, solo or with a squad of up to 4.
+You’ve seen what’s left of this street. Now face what came before the blast. Play it in Survival or Cursed Survival, solo or with a squad of up to 4.
 
 ![The Welcome to Nuketown sign in front of the green house](../Screenshots/welcome-sign.jpg)
 
