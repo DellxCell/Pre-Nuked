@@ -8,7 +8,7 @@ local C=rawget(G,"CLUA")
 local hash=type(C)=="table" and C.PushXHash or rawget(G,"xhash")
 if type(hash)~="function" then return end
 
-local A={version="1.0",installed=false,logged={},publishing=false,card_sources={},card_titles={}}
+local A={version="1.1",installed=false,logged={},publishing=false,card_sources={},card_titles={}}
 rawset(G,"PRE_NUKED_MOD",A)
 
 local function log(message)
@@ -906,37 +906,35 @@ local SAVE_LABELS={
 }
 local ENGINE_MAP_KEY="0xef237da69bb64ef6"
 local ENGINE_MODE_KEY="0xe65e9a96eb2ff62b"
+local SAVE_CONTEXT_MODE_KEY="0xda1eb79d992f0e28"
 local SAVE_SLOT_MODE_KEY="0x6181b008e01c0962"
--- Kronos exposes persisted settings for installed mods even when Lua file I/O
--- is unavailable. The metadata-only entry defaults to enabled (stock save).
-local SAVE_MARKER_ID="pre_nuked_stock_save"
+local SAVE_MODE_PREFIX="pre_nuked_"
+local LEGACY_SAVE_MARKER_ID="pre_nuked_stock_save"
+local save_mode_getters=setmetatable({},{__mode="k"})
 
 local function shared_paradox_save(entry)
     return type(entry)=="table" and entry.map==MAP and SAVE_LABELS[entry.gt]~=nil
 end
 
-local function stock_save_setting()
+local function untag_save_mode(value)
+    local mode=type(value)=="string" and value:match("^"..SAVE_MODE_PREFIX.."(.+)$")
+    if SAVE_LABELS[mode] then return mode end
+end
+
+local function legacy_pre_nuked_save()
     if type(C)~="table" or type(C.GetMods)~="function" then return end
     local ok,mods=pcall(C.GetMods)
     if not ok or type(mods)~="string" then return end
     for line in mods:gmatch("[^\r\n]+") do
         local id,enabled=line:match("^([^\t]+)\t[^\t]*\t([01])$")
-        if id==SAVE_MARKER_ID then return enabled=="1" end
+        if id==LEGACY_SAVE_MARKER_ID then return enabled=="0" end
     end
 end
 
-local function saved_pre_nuked(entry)
-    return shared_paradox_save(entry) and stock_save_setting()==false
-end
-
-local function set_saved_identity(pre_nuked)
-    if type(C)~="table" or type(C.SetModEnabled)~="function" then return false end
-    local stock=not pre_nuked
-    local current=stock_save_setting()
-    if current==nil then return false end
-    if current==stock then return true end
-    local ok,result=pcall(C.SetModEnabled,SAVE_MARKER_ID,stock and "1" or "0")
-    return ok and result~=false and stock_save_setting()==stock
+local function retire_legacy_save_marker()
+    if legacy_pre_nuked_save() and type(C.SetModEnabled)=="function" then
+        pcall(C.SetModEnabled,LEGACY_SAVE_MARKER_ID,"1")
+    end
 end
 
 local function install_save_hooks()
@@ -945,33 +943,91 @@ local function install_save_hooks()
         or type(compatibility.dispatchSave)~="function" or type(compatibility.resumeEntry)~="function"
         or type(compatibility.savedEntries)~="function" then return end
 
+    local dvars=rawget(G,"Dvar")
+    local get,get_key=slot(dvars,"0x254084d7ca2317bb")
+    if type(get)~="function" then get,get_key=slot(dvars,"GetDvarString") end
+    local set=slot(dvars,"0x1e3cb005036e0c0f") or slot(dvars,"SetDvarString")
+    local push=type(C)=="table" and C.PushXHashDvar
+    if type(get)~="function" or type(set)~="function" or type(push)~="function" then return end
+
+    local context_key=push(SAVE_CONTEXT_MODE_KEY)
+    local slot_key=push(SAVE_SLOT_MODE_KEY)
+    if context_key==nil or slot_key==nil then return end
+
+    local native_get=save_mode_getters[get] or get
+    local function read_save_mode(key)
+        local ok,value=pcall(native_get,key)
+        if ok and type(value)=="string" then return value end
+    end
+    local function write_context_mode(value)
+        pcall(set,context_key,value)
+        return read_save_mode(context_key)==value
+    end
+    local function saved_pre_nuked(entry,saved_mode)
+        if not shared_paradox_save(entry) then return false end
+        return untag_save_mode(saved_mode)==entry.gt
+            or (saved_mode==entry.gt and legacy_pre_nuked_save()==true)
+    end
+
+    -- Kronos writes the raw context mode to disk with the checkpoint. Its Lua
+    -- menus and save guards still use the underlying game mode.
+    local function normalize_save_mode(key,original)
+        if save_mode_getters[original] then return end
+        local function normalized(dvar,...)
+            local value=original(dvar,...)
+            if dvar==context_key or dvar==slot_key then return untag_save_mode(value) or value end
+            return value
+        end
+        save_mode_getters[normalized]=original
+        rawset(dvars,key,normalized)
+    end
+    normalize_save_mode(get_key,get)
+    local alias=rawget(dvars,"GetDvarString")
+    if get_key~="GetDvarString" and type(alias)=="function" then
+        normalize_save_mode("GetDvarString",alias)
+    end
+
     hook(compatibility,"dispatchSave",function(original)
         return function(...)
             local map=dvar_text(ENGINE_MAP_KEY) or dvar_text("ui_mapname")
+            if map~=MAP or compatibility.savePending or compatibility.saveDispatch then return original(...) end
             local mode=dvar_text(ENGINE_MODE_KEY) or dvar_text("ui_gametype")
-            local pre_nuked=map==MAP and SAVE_LABELS[mode]~=nil and pre_nuked_match()
-            local result=pack(original(...))
-            if result[1]==true and map==MAP then
-                if set_saved_identity(pre_nuked) then
-                    log("saved Paradox Junction slot as "..(pre_nuked and TITLE or "stock"))
-                else
-                    log("could not persist the Pre-Nuked save identity through Kronos")
+            if SAVE_LABELS[mode]==nil then return original(...) end
+            local pre_nuked=pre_nuked_match()
+            local previous=read_save_mode(context_key)
+            local desired=pre_nuked and SAVE_MODE_PREFIX..mode or mode
+            local context_matches=previous==mode or untag_save_mode(previous)==mode
+            local changed=context_matches and previous~=desired
+            if (pre_nuked and not context_matches) or (changed and not write_context_mode(desired)) then
+                local message="The Paradox Junction save identity could not be prepared."
+                if type(compatibility.saveError)=="function" then
+                    return compatibility.saveError(message)
                 end
+                log(message)
+                return false
             end
-            return unpack(result,1,result.n)
+            local result=pack(pcall(original,...))
+            local accepted=result[1] and result[2]==true
+            if changed and not (accepted or compatibility.savePending) and read_save_mode(context_key)==desired then
+                write_context_mode(previous)
+            end
+            if not result[1] then error(result[2],0) end
+            if accepted then
+                if not pre_nuked then retire_legacy_save_marker() end
+                log("requested Paradox Junction save as "..(pre_nuked and TITLE or "stock"))
+            end
+            return unpack(result,2,result.n)
         end
     end)
     hook(compatibility,"savedEntries",function(original)
         return function(...)
             local rows=original(...)
-            if stock_save_setting()~=false then return rows end
-            local slot_mode=dvar_text(SAVE_SLOT_MODE_KEY)
-            if slot_mode=="" or slot_mode=="nil" then
-                set_saved_identity(false)
-                return rows
+            local saved_mode=read_save_mode(slot_key)
+            if in_frontend()==true and (saved_mode=="" or saved_mode=="nil" or untag_save_mode(saved_mode)) then
+                retire_legacy_save_marker()
             end
             for index,entry in ipairs(rows) do
-                if shared_paradox_save(entry) then
+                if saved_pre_nuked(entry,saved_mode) then
                     local named=copy(entry)
                     local label=SAVE_LABELS[entry.gt]
                     named.label=TITLE.." - "..label
@@ -998,7 +1054,7 @@ local function install_save_hooks()
     hook(compatibility,"resumeEntry",function(original)
         return function(entry,...)
             if not shared_paradox_save(entry) then return original(entry,...) end
-            local marked=saved_pre_nuked(entry)
+            local marked=saved_pre_nuked(entry,read_save_mode(slot_key))
 
             -- Kronos adds configured test bots during this synchronous call.
             -- Guard the shared slot so older saves without a marker stay solo too.

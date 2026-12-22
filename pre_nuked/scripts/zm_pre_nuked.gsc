@@ -9,6 +9,7 @@
 #using script_5d265b4fca61f070;
 #using script_640075fcb077c6bc;
 #using script_7c8eac47648e6881;
+#using script_7c5632db7555b4f5;
 #using script_692b19b8e5f8f9e8;
 #using script_70a710e9c0b2022d;
 #using script_6fed2c217e2e21e7;
@@ -16,6 +17,7 @@
 #using script_4f24ca7a470a5fa8;
 #using script_1da5e5086386a243;
 #using script_4b576523c81e6ee3;
+#using script_44cd18225e55c2ac;
 #using scripts\common\callbacks;
 
 autoexec register_pre_nuked()
@@ -99,6 +101,9 @@ function await_pre_nuked_selection()
         if ( poi == "past" && ( server_mode == "zm_rb_survival" || ui_mode == "zm_rb_survival" ) )
         {
             level thread remove_temporal_conduits();
+            level thread suppress_mantis_announcer_dialogue();
+            level thread remove_round_mimics();
+            register_pre_nuked_exfil_finale();
             setup_pre_nuked();
             return;
         }
@@ -107,6 +112,9 @@ function await_pre_nuked_selection()
         if ( poi == "past" && ( mayhem || cursed || server_mode == "zm_rb" || ui_mode == "zm_rb" ) )
         {
             level thread remove_temporal_conduits();
+            level thread suppress_mantis_announcer_dialogue();
+            level thread remove_round_mimics();
+            register_pre_nuked_exfil_finale();
             mode = mayhem ? "mayhem" : ( cursed ? "cursed" : "standard" );
             setup_standard( mode );
             return;
@@ -117,6 +125,440 @@ function await_pre_nuked_selection()
     nengine_store_set( "pre_nuked", "server_mode", server_mode );
     nengine_store_set( "pre_nuked", "ui_mode", ui_mode );
     nengine_store_save( "pre_nuked", "selection" );
+}
+
+function register_pre_nuked_exfil_finale()
+{
+    level.pre_nuked_extracted_players = [];
+    setdvar( @"pre_nuked_exfil_results_frame", "0" );
+    setdvar( @"pre_nuked_exfil_results_frame_ack", "0" );
+    setdvar( @"pre_nuked_exfil_results_loop_ack", "0" );
+    level callback::add( "zm_exfil_success", &record_pre_nuked_extracted_players );
+    level callback::add( #"hash_d08e8fedeb7ed0e5", &prepare_pre_nuked_exfil_results );
+    level thread watch_pre_nuked_native_squad_exfil();
+    level thread record_pre_nuked_exfil_step( "listening" );
+}
+
+function record_pre_nuked_extracted_players( params )
+{
+    if ( !isdefined( params ) || !isdefined( params.var_957e9d25e3f9e03 ) )
+        return;
+
+    foreach ( player in params.var_957e9d25e3f9e03 )
+    {
+        if ( isdefined( player ) && istrue( player.var_1a98782093ca2c08 ) && istrue( player.var_472e2d036e427d3b ) )
+            level.pre_nuked_extracted_players[ player getentitynumber() ] = player;
+    }
+    level thread record_pre_nuked_exfil_step( "success_event" );
+}
+
+function watch_pre_nuked_native_squad_exfil()
+{
+    level endon( #"hash_8ae9b61daf6f8f94" );
+    level waittill( #"hash_c3feb4193eacaf44" );
+
+    // The full-squad branch in script_789c50e394f0bf40 sends both notifications.
+    // Snapshot the active exfil site before its stock cleanup clears it.
+    exfil = level.var_d59cf14644e9665e;
+    if ( !isdefined( exfil ) || !isdefined( exfil.var_d867cc41c15a2fd1 ) || !istrue( exfil.var_ec79a780dfbb2ad7 ) )
+        return;
+
+    level waittill( #"hash_7109281757c16cb3" );
+    level.pre_nuked_native_squad_exfil = true;
+    level thread record_pre_nuked_exfil_step( "native_squad_extracted" );
+}
+
+function prepare_pre_nuked_exfil_results( ignored )
+{
+    if ( istrue( level.pre_nuked_exfil_end_pending ) || istrue( level.pre_nuked_exfil_hook_set ) )
+        return;
+
+    // The stock dispatcher sends this callback before reading its end-game override.
+    // Leave the slot free until then so Kronos' separate Solo handler can request results.
+    if ( !istrue( level.pre_nuked_native_squad_exfil ) )
+    {
+        if ( level.players.size == 0 )
+            return;
+        foreach ( player in level.players )
+        {
+            if ( !isdefined( player ) || !isdefined( level.pre_nuked_extracted_players[ player getentitynumber() ] ) ||
+                 level.pre_nuked_extracted_players[ player getentitynumber() ] != player )
+                return;
+        }
+    }
+
+    level.pre_nuked_previous_end = level.var_61515efa4249e355;
+    level.pre_nuked_exfil_hook_set = true;
+    level.var_61515efa4249e355 = &finish_pre_nuked_exfil;
+    level thread record_pre_nuked_exfil_step( "results_dispatch" );
+}
+
+function record_pre_nuked_exfil_step( step )
+{
+    nengine_store_set( "pre_nuked", "exfil_finale_hook", step );
+    nengine_store_set( "pre_nuked", "exfil_finale_extracted", level.pre_nuked_extracted_players.size );
+    nengine_store_save( "pre_nuked", "exfil_finale" );
+}
+
+function finish_pre_nuked_exfil( winner, reason )
+{
+    if ( istrue( level.pre_nuked_exfil_end_pending ) )
+        return;
+    level.pre_nuked_exfil_end_pending = true;
+
+    if ( istrue( level.pre_nuked_native_squad_exfil ) || reason == game[ "end_reason" ][ "objective_completed" ] )
+    {
+        level.pre_nuked_exfil_stage = "confirmed";
+        level.pre_nuked_exfil_movie_requests = 0;
+        level.pre_nuked_exfil_warheads = 0;
+        level thread play_pre_nuked_exfil_finale();
+
+        // Keep native results independent of any camera, asset or playback error.
+        deadline = gettime() + 18000;
+        while ( !istrue( level.pre_nuked_exfil_finished ) && gettime() < deadline )
+            waitframe();
+        level notify( #"pre_nuked_finale_stop" );
+        level thread clean_pre_nuked_exfil_finale();
+        level thread record_pre_nuked_exfil_finale();
+        waitframe();
+    }
+    else
+        level thread record_pre_nuked_exfil_step( "stock_non_exfil_result" );
+
+    previous_end = level.pre_nuked_previous_end;
+    level.var_61515efa4249e355 = previous_end;
+    if ( isdefined( previous_end ) )
+        [[ previous_end ]]( winner, reason );
+    else
+        namespace_2c0a06b7d96890b6::function_69158b38d82c9d9f( winner, reason );
+}
+
+function record_pre_nuked_exfil_finale()
+{
+    nengine_store_set( "pre_nuked", "exfil_finale", level.pre_nuked_exfil_stage );
+    nengine_store_set( "pre_nuked", "exfil_finale_movie_requests", level.pre_nuked_exfil_movie_requests );
+    nengine_store_set( "pre_nuked", "exfil_finale_warheads", level.pre_nuked_exfil_warheads );
+    nengine_store_set( "pre_nuked", "exfil_finale_rocket_trail", level.pre_nuked_exfil_trail ?? "not_started" );
+    nengine_store_set( "pre_nuked", "exfil_finale_smoke_bursts", level.pre_nuked_smoke_bursts ?? 0 );
+    nengine_store_set( "pre_nuked", "exfil_finale_rocket_motion", level.pre_nuked_exfil_motion ?? "not_started" );
+    nengine_store_set( "pre_nuked", "exfil_finale_still_ack", getdvarint( @"pre_nuked_exfil_results_frame_ack", 0 ) );
+    nengine_store_set( "pre_nuked", "exfil_finale_results_loop_ack", getdvarint( @"pre_nuked_exfil_results_loop_ack", 0 ) );
+    nengine_store_set( "pre_nuked", "exfil_finale_results", istrue( level.pre_nuked_exfil_finished ) ? "stock" : "stock_timeout" );
+    nengine_store_save( "pre_nuked", "exfil_finale" );
+}
+
+function play_pre_nuked_exfil_finale()
+{
+    level endon( #"pre_nuked_finale_stop", #"hash_8ae9b61daf6f8f94" );
+    movie = "mp_nuke_multi_sequence";
+
+    level.pre_nuked_exfil_viewers = level.players;
+    foreach ( player in level.pre_nuked_exfil_viewers )
+    {
+        if ( isdefined( player ) )
+            player thread preload_pre_nuked_exfil_movie( movie );
+    }
+
+    // Use a shared view over the intact street without moving the players.
+    level thread stage_pre_nuked_warheads();
+    wait 3.5;
+
+    foreach ( player in level.pre_nuked_exfil_viewers )
+    {
+        if ( isdefined( player ) )
+            player thread play_pre_nuked_exfil_movie( movie );
+    }
+
+    // Stock per-player movie playback sends a presentation request. The fixed
+    // window also releases results for any client that cannot play the asset.
+    wait 0.25;
+    if ( level.pre_nuked_exfil_movie_requests > 0 )
+    {
+        setdvar( @"pre_nuked_exfil_results_frame", "prepare" );
+        wait 11.82;
+        // Arm the loop before stopping the movie and opening results.
+        setdvar( @"pre_nuked_exfil_results_frame", "1" );
+        setomnvar( "ui_nuke_end_milliseconds", 1 );
+        wait 0.18;
+    }
+    else
+        level.pre_nuked_exfil_stage = "movie_not_requested";
+    level.pre_nuked_exfil_finished = true;
+}
+
+function stage_pre_nuked_warheads()
+{
+    level endon( #"pre_nuked_finale_stop", #"hash_8ae9b61daf6f8f94" );
+    bundle = undefined;
+    if ( isdefined( level.streakglobals ) && isdefined( level.streakglobals.streakbundles ) )
+        bundle = level.streakglobals.streakbundles[ "nuke_multi" ] ?? level.streakglobals.streakbundles[ "nuke" ];
+    if ( !isdefined( bundle ) )
+    {
+        asset = getxhashasset( "killstreak:killstreak_nuke_sat_wz" );
+        if ( isdefined( asset ) )
+            bundle = getscriptbundle( asset );
+    }
+    model = "veh_sat_mil_air_missile_mirv_warhead_rig";
+    if ( isdefined( bundle ) && isdefined( bundle.var_2356c80b9bf9fc5c ) )
+        model = bundle.var_2356c80b9bf9fc5c;
+
+    camera_origin = ( 77200, -32680, 410 );
+    camera = spawn( "script_model", camera_origin );
+    level.pre_nuked_exfil_camera = camera;
+    camera setmodel( "tag_origin" );
+    camera.angles = vectortoangles( ( 78100, -30850, 480 ) - camera_origin );
+    foreach ( player in level.pre_nuked_exfil_viewers )
+    {
+        if ( isdefined( player ) )
+        {
+            player cameralinkto( camera, "tag_origin", 1, 1 );
+            player.pre_nuked_exfil_camera = true;
+            level thread namespace_60b3bdcc70f79fc6::function_2d7d63e0a26cf67d( player, 0, 0.35 );
+        }
+    }
+
+    // Keep the same bearing, but land farther into the desert beyond the pylon.
+    level thread drop_pre_nuked_warhead( camera_origin, model, ( 80455, -29410, 3150 ), ( 80896, -26296, -130 ), 3.2 );
+    wait 0.4;
+}
+
+function drop_pre_nuked_warhead( camera_origin, model, start, landing, duration )
+{
+    level endon( #"hash_8ae9b61daf6f8f94" );
+    warhead = spawn( "script_model", start );
+    if ( !isdefined( warhead ) )
+        return;
+
+    level.pre_nuked_exfil_motion = "spawned";
+    warhead notsolid();
+    // Retain a readable silhouette as the rocket recedes into the desert.
+    warhead setscale( 4.5 );
+    warhead setmodel( model );
+    level.pre_nuked_exfil_warheads++;
+    warhead.angles = vectortoangles( landing - start );
+
+    accel = duration * 0.55;
+    warhead moveto( landing, duration, accel, 0 );
+    level.pre_nuked_exfil_motion = "move_requested";
+    tail = vectornormalize( start - landing ) * 110;
+    level thread move_pre_nuked_trail( camera_origin, start + tail, landing + tail, duration, accel );
+    warhead thread leave_pre_nuked_smoke( camera_origin, tail, duration );
+    wait duration;
+    // Allow the final movement update to settle before measuring the endpoint.
+    waitframe();
+    if ( !isdefined( warhead ) )
+    {
+        level.pre_nuked_exfil_motion = "removed_early";
+        return;
+    }
+    level.pre_nuked_exfil_motion = distance( warhead.origin, landing ) < 32 ? "arrived" : "short";
+    warhead delete();
+}
+
+// A fixed camera lets us bring the FX closer along each sight line without
+// moving the rocket. The flame emitter has a 600-unit draw limit.
+function move_pre_nuked_trail( eye, start, landing, duration, accel )
+{
+    depth = 0.077;
+    level.pre_nuked_exfil_trail = "creating_anchor";
+    exhaust = spawn( "script_model", eye + ( start - eye ) * depth );
+    if ( !isdefined( exhaust ) )
+        return;
+
+    exhaust setmodel( "tag_origin" );
+    exhaust notsolid();
+    exhaust.angles = vectortoangles( landing - start );
+    exhaust moveto( eye + ( landing - eye ) * depth, duration, accel, 0 );
+    exhaust thread attach_pre_nuked_flame();
+    // Stop the flame just before impact.
+    wait ( duration - 0.12 );
+    if ( isdefined( exhaust ) )
+        exhaust delete();
+}
+
+function attach_pre_nuked_flame()
+{
+    level.pre_nuked_exfil_trail = "loading_flame";
+    flame = loadfxasset( "vfx_sat_gameplay_zm_weapons_fld_wf_wild_fire_ball_trail" );
+    if ( !isdefined( flame ) )
+    {
+        level.pre_nuked_exfil_trail = "flame_unavailable";
+        return;
+    }
+    // Give the client a snapshot containing the moving tag before binding FX.
+    waitframe();
+    level.pre_nuked_exfil_trail = "attaching_flame";
+    playfxontag( flame, self, "tag_origin" );
+    level.pre_nuked_exfil_trail = "flame_requested";
+}
+
+function leave_pre_nuked_smoke( eye, tail, duration )
+{
+    level.pre_nuked_smoke_bursts = 0;
+    smoke = loadfxasset( "vfx_sat_ins_mtx_ar_eagle_milspace_thruster_01_smoke" );
+    if ( !isdefined( smoke ) )
+        return;
+
+    // Leave short-lived puffs at actual points along the flight. Space them
+    // by distance so the slow start never builds a stationary ball of smoke.
+    last = self.origin;
+    stop = gettime() + int( ( duration - 0.12 ) * 1000 );
+    while ( gettime() < stop )
+    {
+        waitframe();
+        pos = self.origin;
+        if ( distance( pos, last ) < 58 )
+            continue;
+        last = pos;
+        playfx( smoke, eye + ( pos + tail * 1.8 - eye ) * 0.068 );
+        level.pre_nuked_smoke_bursts++;
+    }
+}
+
+function preload_pre_nuked_exfil_movie( movie )
+{
+    self preloadcinematicforplayer( movie );
+}
+
+function play_pre_nuked_exfil_movie( movie )
+{
+    // Matches the engine's scripted per-player movie dispatch, including co-op clients.
+    self playcinematicforplayer( movie, 1 );
+    self.pre_nuked_exfil_movie_requested = true;
+    level.pre_nuked_exfil_movie_requests++;
+    level.pre_nuked_exfil_stage = "movie_requested";
+}
+
+function clean_pre_nuked_exfil_finale()
+{
+    foreach ( player in level.pre_nuked_exfil_viewers ?? [] )
+    {
+        if ( !isdefined( player ) )
+            continue;
+        if ( player.pre_nuked_exfil_movie_requested )
+            player stopcinematicforplayer( 0, 1 );
+        if ( player.pre_nuked_exfil_camera )
+            player cameraunlink();
+    }
+    if ( isdefined( level.pre_nuked_exfil_camera ) )
+        level.pre_nuked_exfil_camera delete();
+}
+
+function remove_round_mimics()
+{
+    level endon( #"game_ended" );
+
+    // The round scheduler publishes its spawn lists after the launcher selects the map.
+    for ( frame = 0; frame < 600; frame++ )
+    {
+        spawning = level.var_a009ab14ee0d3223;
+        if ( isdefined( spawning.var_9ae086885e903c0c ) )
+            break;
+        waitframe();
+    }
+    if ( frame == 600 )
+        return;
+
+    // Check every category. The round config determines which pool owns each spawn list.
+    removed = spawning.var_48700cdf9eaa7f9.size + spawning.var_8eb34c1c71c1333f.size + spawning.var_589c7ca7401c3f6b.size;
+    spawning.var_48700cdf9eaa7f9 = filter_mimic_spawn_pool( spawning.var_48700cdf9eaa7f9, true );
+    spawning.var_8eb34c1c71c1333f = filter_mimic_spawn_pool( spawning.var_8eb34c1c71c1333f, true );
+    spawning.var_589c7ca7401c3f6b = filter_mimic_spawn_pool( spawning.var_589c7ca7401c3f6b, true );
+    removed -= spawning.var_48700cdf9eaa7f9.size + spawning.var_8eb34c1c71c1333f.size + spawning.var_589c7ca7401c3f6b.size;
+
+    // The scheduler also tracks guaranteed introductions by round number.
+    first_spawns = [];
+    foreach ( round, entry in spawning.var_9ae086885e903c0c )
+    {
+        if ( !is_round_mimic_list( entry.var_1024b930aa2cc8a2 ) )
+            first_spawns[ round ] = entry;
+    }
+    spawning.var_9ae086885e903c0c = first_spawns;
+    spawning.var_4fcb67d418d85735 = filter_mimic_spawn_pool( spawning.var_4fcb67d418d85735, false );
+
+    if ( !removed )
+    {
+        lists = "";
+        foreach ( entry in spawning.var_8e4eef575346a47d.var_f3d9d5522b89c6e2 )
+            lists += ( entry.var_1024b930aa2cc8a2 ?? "<unnamed>" ) + " ";
+        nengine_store_set( "pre_nuked", "round_spawn_lists", lists );
+    }
+
+    nengine_store_set( "pre_nuked", "mimic_spawn_lists_removed", removed );
+    nengine_store_save( "pre_nuked", "runtime" );
+}
+
+function filter_mimic_spawn_pool( entries, update_index )
+{
+    kept = [];
+    foreach ( entry in entries )
+    {
+        if ( is_round_mimic_list( entry.var_1024b930aa2cc8a2 ) )
+            continue;
+        if ( update_index )
+            entry.var_8ad19e0baa8daade = kept.size;
+        kept[ kept.size ] = entry;
+    }
+    return kept;
+}
+
+function is_round_mimic_list( name )
+{
+    return isdefined( name ) && ( name == "zm_sat_mantis_special_round_aispawnlist_mimic_emp" ||
+        name == #"zm_sat_mantis_special_round_aispawnlist_mimic_emp" );
+}
+
+function suppress_mantis_announcer_dialogue()
+{
+    level endon( #"game_ended" );
+
+    // These IDs are from the Mantis dialogue bundle 619fd6ef6ab84b19.
+    // Music and enemy effects use separate sound events.
+    announcer_events = [
+        #"hash_5829e8903bcdae7a", #"hash_ec14f0d6fe0fb6a3",
+        #"hash_24f5c697922acd72", #"hash_2178169451fb3a2a",
+        #"hash_90e87ce4145b5ee3", #"hash_9ab977a28ab11c9b",
+        #"hash_a2204a054fdf1ff0", #"hash_a2204d054fdf2509",
+        #"hash_91ea5b2a5cfa956", #"hash_94617c3abb70226b", #"hash_94617d3abb70241e"
+    ];
+    early_round_conversations = [
+        #"hash_630f87f25882aa9",
+        #"hash_8686c59aa5a7d204", #"hash_8686c89aa5a7d71d",
+        #"hash_8686c79aa5a7d56a", #"hash_8686c29aa5a7cceb",
+        #"hash_71771a749b594023", #"hash_71771b749b5941d6",
+        #"hash_71771c749b594389", #"hash_71771d749b59453c"
+    ];
+
+    // The stock system fills both registries after creating the manager.
+    for ( frame = 0; frame < 180; frame++ )
+    {
+        dialogue = level.var_41044c6b0d0f963;
+        if ( isdefined( dialogue.var_3f2bd2864b51ae47 ) && dialogue.var_3f2bd2864b51ae47.size &&
+             isdefined( dialogue.var_c80f40c27cdfc9c2 ) && dialogue.var_c80f40c27cdfc9c2.size )
+        {
+            removed = 0;
+            foreach ( id in announcer_events )
+            {
+                if ( isdefined( dialogue.var_3f2bd2864b51ae47[ id ] ) )
+                {
+                    dialogue.var_3f2bd2864b51ae47[ id ] = undefined;
+                    removed++;
+                }
+            }
+            foreach ( id in early_round_conversations )
+            {
+                if ( isdefined( dialogue.var_c80f40c27cdfc9c2[ id ] ) )
+                {
+                    dialogue.var_c80f40c27cdfc9c2[ id ] = undefined;
+                    removed++;
+                }
+            }
+            nengine_store_set( "pre_nuked", "announcer_dialogue_removed", removed );
+            nengine_store_save( "pre_nuked", "runtime" );
+            return;
+        }
+        waitframe();
+    }
 }
 
 function setup_pre_nuked()
@@ -317,6 +759,7 @@ function guard_host_opening()
 
 function on_player_spawn()
 {
+    self thread use_past_music_context();
     if ( !isdefined( level.pre_nuked_first_spawn ) )
     {
         record_first_spawn_timing();
@@ -330,6 +773,22 @@ function on_player_spawn()
     if ( self getentitynumber() == 0 )
         level.pre_nuked_host_spawned = 1;
     self thread record_spawn();
+}
+
+function use_past_music_context()
+{
+    self endon( #"disconnect" );
+    level endon( #"game_ended" );
+    // A normal timeline shift switches the round-music lookup to this context.
+    // Pre-Nuked starts at the destination and skips the shift callback.
+    waitframe();
+    self namespace_c2d5a0c24b02142c::function_386364349468bbb3( #"hash_be486e4583aee70d" ); // zm_sat_mantis_past
+    if ( !isdefined( level.pre_nuked_music_context ) )
+    {
+        level.pre_nuked_music_context = "past";
+        nengine_store_set( "pre_nuked", "music_context", level.pre_nuked_music_context );
+        nengine_store_save( "pre_nuked", "runtime" );
+    }
 }
 
 // Capture the native state even if round one never sends a start event.
@@ -1259,6 +1718,7 @@ function hide_scoreboard_quest_items()
 
 function standard_spawned()
 {
+    self thread use_past_music_context();
     first_for_player = !isdefined( self.pre_nuked_spawn_count );
     if ( first_for_player )
         self thread hide_scoreboard_quest_items();

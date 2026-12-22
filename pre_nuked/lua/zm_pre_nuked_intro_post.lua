@@ -58,6 +58,201 @@ do
         local ok,value=pcall(f)
         if ok and type(value)=="number" then return value end
     end
+
+    local EXFIL_CLIP_FRAMES,EXFIL_CLIP_FPS=360,24
+    local EXFIL_LOOP_COLS,EXFIL_LOOP_ROWS=5,6
+    local EXFIL_FRAME_WIDTH,EXFIL_FRAME_HEIGHT=768,432
+
+    local function close_exfil_loop(loop)
+        if not loop then return end
+        for _,plane in ipairs({loop.back,loop.front}) do
+            for _,layer in ipairs(plane) do pcall(call,layer.image,"closeTree") end
+        end
+        if loop.samples>0 then
+            log(string.format("exfil loop pacing: %d updates, %d gaps over 34ms, peak %dms",
+                loop.samples,loop.long_gaps,loop.max_gap))
+        end
+    end
+
+    local function clear_exfil_results_frame()
+        local image=state.exfil_results_image
+        close_exfil_loop(state.exfil_results_loop)
+        close_exfil_loop(state.exfil_pending_loop)
+        state.exfil_results_image,state.exfil_results_loop,state.exfil_pending_loop=nil,nil,nil
+        if image then pcall(call,image,"closeTree") end
+    end
+
+    local function set_exfil_dvar(name,value)
+        local dvar=rawget(_G,"Dvar")
+        local set=member(dvar,"0x1e3cb005036e0c0f") or member(dvar,"SetDvarString")
+        if type(set)~="function" or type(clua.PushXHashDvar)~="function" then return false end
+        local ok,result=pcall(set,clua.PushXHashDvar(name),value)
+        return ok and result~=false
+    end
+
+    local function load_exfil_results_loop()
+        if state.exfil_loop_materials~=nil then return state.exfil_loop_materials end
+        local register=rawget(_G,"RegisterMaterial")
+        local ok,materials=pcall(function()
+            local atlases={}
+            for i=1,EXFIL_CLIP_FRAMES/(EXFIL_LOOP_COLS*EXFIL_LOOP_ROWS) do
+                local name=string.format("pre_nuked_exfil_cloud_outro_%02d",i)
+                local material=register(clua.PushXHashAsset(name))
+                if not material then error(name.." unavailable",0) end
+                atlases[i]=material
+            end
+            return atlases
+        end)
+        state.exfil_loop_materials=ok and materials or false
+        if not ok then log("results loop unavailable: "..tostring(materials)) end
+        return state.exfil_loop_materials
+    end
+
+    local function attach_exfil_results_image(new,priority)
+        local image=new()
+        call(image,"SetAnchorsAndPosition",0,0,0,0,0,0,0,0)
+        pcall(call,image,"SetHandleMouse",false)
+        pcall(call,image,"setFocusable",false)
+        call(image,"setPriority",priority)
+        call(image,"SetAlpha",0,0)
+        call(state.root,"addElement",image)
+        return image
+    end
+
+    local function prepare_exfil_results_loop(new)
+        if state.exfil_pending_loop then return state.exfil_pending_loop end
+        local materials=load_exfil_results_loop()
+        if not materials then return end
+        local loop={back={},front={},samples=0,long_gaps=0,max_gap=0}
+        local ok,err=pcall(function()
+            for sheet,material in ipairs(materials) do
+                for priority,plane in pairs({[-1000]=loop.back,[-999]=loop.front}) do
+                    local image=attach_exfil_results_image(new,priority)
+                    plane[sheet]={image=image}
+                    call(image,"setImage",material,0)
+                end
+            end
+        end)
+        if not ok then
+            close_exfil_loop(loop)
+            state.exfil_loop_materials=false
+            log("results loop unavailable: "..tostring(err))
+            return
+        end
+        state.exfil_pending_loop=loop
+        return loop
+    end
+
+    local function show_exfil_loop_frame(plane,frame,alpha)
+        local tiles=EXFIL_LOOP_COLS*EXFIL_LOOP_ROWS
+        local sheet=math.floor(frame/tiles)+1
+        local layer=plane[sheet]
+        local previous=plane.visible
+        if previous and previous~=layer then call(previous.image,"SetAlpha",0,0) end
+        plane.visible=layer
+        if layer.frame~=frame then
+            local tile=frame%tiles
+            local col,row=tile%EXFIL_LOOP_COLS,math.floor(tile/EXFIL_LOOP_COLS)
+            local image=layer.image
+            local pad_u,pad_v=0.5/EXFIL_FRAME_WIDTH,0.5/EXFIL_FRAME_HEIGHT
+            call(image,"SetUMin",(col+pad_u)/EXFIL_LOOP_COLS,0)
+            call(image,"SetUMax",(col+1-pad_u)/EXFIL_LOOP_COLS,0)
+            call(image,"SetVMin",(row+pad_v)/EXFIL_LOOP_ROWS,0)
+            call(image,"SetVMax",(row+1-pad_v)/EXFIL_LOOP_ROWS,0)
+            layer.frame=frame
+        end
+        if previous~=layer or layer.alpha~=alpha then call(layer.image,"SetAlpha",alpha,0) end
+        layer.alpha=alpha
+    end
+
+    local function draw_exfil_results_loop(loop,now)
+        if loop.last_tick and now>loop.start then
+            local gap=math.max(0,now-loop.last_tick)
+            loop.samples=loop.samples+1
+            loop.max_gap=math.max(loop.max_gap,gap)
+            if gap>34 then loop.long_gaps=loop.long_gaps+1 end
+        end
+        loop.last_tick=now
+        local last=EXFIL_CLIP_FRAMES-1
+        local cursor=math.min(math.max(0,now-loop.start)*EXFIL_CLIP_FPS/1000,last)
+        local frame=math.floor(cursor)
+        show_exfil_loop_frame(loop.back,frame,1)
+        show_exfil_loop_frame(loop.front,math.min(frame+1,last),cursor-frame)
+        -- Keep the background dark after the fade if results are still open.
+        loop.finished=frame==last
+    end
+
+    local function retain_exfil_results_still()
+        close_exfil_loop(state.exfil_results_loop)
+        state.exfil_results_loop=nil
+        call(state.exfil_results_image,"SetAlpha",1,0)
+    end
+
+    local function tick_exfil_results_loop(now)
+        local loop=state.exfil_results_loop
+        if not loop or loop.finished or not now then return end
+        local ok,err=pcall(draw_exfil_results_loop,loop,now)
+        if not ok then
+            retain_exfil_results_still()
+            log("results loop stopped: "..tostring(err))
+        end
+    end
+
+    local function update_exfil_results_frame(widget,now)
+        local mod=rawget(_G,"PRE_NUKED_MOD")
+        if widget~=nil or in_frontend()~=false or type(mod)~="table" or
+            type(mod.is_match)~="function" or not mod.is_match() then
+            state.exfil_results_cue=nil
+            state.exfil_results_failed=nil
+            clear_exfil_results_frame()
+            return
+        end
+        local dvar_text=mod.dvar_text
+        local phase=type(dvar_text)=="function" and dvar_text("pre_nuked_exfil_results_frame")
+        if phase~="1" and not state.exfil_results_cue then
+            if phase=="prepare" then
+                local new=member(member(lui,"UIImage"),"new")
+                if type(new)=="function" then prepare_exfil_results_loop(new) end
+            else
+                clear_exfil_results_frame()
+            end
+            return
+        end
+        if state.exfil_results_image then
+            tick_exfil_results_loop(now)
+            return
+        end
+        if state.exfil_results_failed then return end
+
+        local new=member(member(lui,"UIImage"),"new")
+        local register=rawget(_G,"RegisterMaterial")
+        if type(new)~="function" or type(register)~="function" then error("image interface unavailable",0) end
+        local material=register(clua.PushXHashAsset("pre_nuked_exfil_results"))
+        if not material then error("exfil results still unavailable",0) end
+        local image=attach_exfil_results_image(new,-1000)
+        state.exfil_results_image=image
+        call(image,"setImage",material,0)
+        local loop=now and prepare_exfil_results_loop(new)
+        if loop then
+            state.exfil_pending_loop=nil
+            state.exfil_results_loop=loop
+            loop.start,loop.check_at=now+180,now+100
+            tick_exfil_results_loop(now)
+            if state.exfil_results_loop then
+                set_exfil_dvar("pre_nuked_exfil_results_loop_ack","1")
+                log("started single-pass killstreak scoreboard clip")
+            end
+        else
+            retain_exfil_results_still()
+        end
+        set_exfil_dvar("pre_nuked_exfil_results_frame_ack","1")
+    end
+
+    local function on_exfil_results_cue(_,event)
+        local value=event and tonumber(event.value)
+        if value==1 or value==0 then state.exfil_results_cue=value==1 end
+    end
+
     local function world_fade()
         if state.fade_source==nil then
             local new=member(member(lui,"DataSourceInControllerModel"),"new")
@@ -296,9 +491,33 @@ do
         call(state.image,"SetUMin",x,0)
         call(state.image,"SetUMax",x+VIEWPORT,0)
     end
-    local function tick(waited)
-        local widget,video=screen()
+    local tick
+    local function schedule_tick(delay)
+        local animation=call(state.host,"Wait",delay)
+        if animation==nil then error("timer unavailable",0) end
+        animation.onComplete=function()
+            local ok,err=pcall(tick,delay)
+            if not ok then
+                clear()
+                clear_exfil_results_frame()
+                finish_handoff("failed",clock())
+                stop_startup_fade_release("loading timer failed")
+                log("disabled: "..tostring(err))
+            end
+        end
+    end
+    tick=function(waited)
         local now=clock()
+        local loop=state.exfil_results_loop
+        if loop and not loop.finished and now then
+            if now<loop.check_at then
+                tick_exfil_results_loop(now)
+                schedule_tick(state.exfil_results_loop and not loop.finished and 8 or 100)
+                return
+            end
+            loop.check_at=now+100
+        end
+        local widget,video=screen()
         if widget==nil and now and now>=(state.header_scan_at or 0) then
             state.header_scan_at=now+250
             local mod=rawget(_G,"PRE_NUKED_MOD")
@@ -349,6 +568,12 @@ do
         release_startup_fade(widget,now)
         update_handoff(widget,now)
         probe_post_load(now)
+        local exfil_ok,exfil_error=pcall(update_exfil_results_frame,widget,now)
+        if not exfil_ok then
+            clear_exfil_results_frame()
+            state.exfil_results_failed=true
+            log("exfil results frame unavailable: "..tostring(exfil_error))
+        end
         if widget~=nil then
             local now=clock() or 0
             if state.objective_scan_screen~=widget or now>=state.objective_scan_at then
@@ -366,18 +591,10 @@ do
             end
         end
         if state.image~=nil then render(waited) end
-        local delay=state.image~=nil and 16 or 100
-        local animation=call(state.host,"Wait",delay)
-        if animation==nil then error("timer unavailable",0) end
-        animation.onComplete=function()
-            local ok,err=pcall(tick,delay)
-            if not ok then
-                clear()
-                finish_handoff("failed",clock())
-                stop_startup_fade_release("loading timer failed")
-                log("disabled: "..tostring(err))
-            end
-        end
+        local delay=100
+        if state.exfil_results_loop and not state.exfil_results_loop.finished then delay=8
+        elseif state.image~=nil then delay=16 end
+        schedule_tick(delay)
     end
     local ok,err=pcall(function()
         local root=member(lui,"GetRoot")
@@ -390,6 +607,7 @@ do
         pcall(call,state.host,"SetHandleMouse",false)
         pcall(call,state.host,"setFocusable",false)
         call(root,"addElement",state.host)
+        pcall(call,state.host,"registerOmnvarHandler","ui_nuke_end_milliseconds",on_exfil_results_cue)
         tick(0)
     end)
     if not ok then clear();log("disabled; native movie retained: "..tostring(err)) end
