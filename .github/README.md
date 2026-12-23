@@ -10,7 +10,7 @@ A Custom Survival map for **Black Ops 7 Zombies**, made for **Kronos**.
 
 ## Download
 
-Get the zip from **[Releases](https://github.com/DellxCell/Pre-Nuked/releases)** and follow [Install](#install) below. It's also submitted to the Kronos Workshop ([pull request](https://github.com/Divity/kronos-data/pull/60)); once it's approved you can install it from there.
+Install it from the **Kronos Workshop**, or get the zip from **[Releases](https://github.com/DellxCell/Pre-Nuked/releases)** and follow [Install](#install) below.
 
 | Mode | Where to find it | Players |
 | --- | --- | --- |
@@ -28,9 +28,31 @@ Get the zip from **[Releases](https://github.com/DellxCell/Pre-Nuked/releases)**
 
 **Also**
 - **Mister Peeks Mayhem:** pick the Mr. Peeks relic in Cursed Survival and Kronos' Mister Peeks Mayhem runs in the intact neighborhood. Mr. Peeks only shows up there
-- **Save & Quit:** your save shows up as Pre-Nuked, with its own picture, and resumes in the intact neighborhood. This needs **Pre-Nuked Save Identity**, which comes with it (see [Install](#install))
+- **Exfil finale:** a successful exfil ends with a distant rocket, the impact and a mushroom cloud behind the scoreboard
+- **[Save & Quit](#save--quit):** Pre-Nuked has its own save, with its own name and picture, and resumes in the intact neighborhood
 - **Custom loading intro:** a 15-second picture intro of the cul-de-sac, the Yellow House deck, a living room and a backyard plays while the map loads
 - **Objectives screen:** the three steps above (Pack-a-Punch, Sundergat, Rampage Inducer) are on the map's objectives screen
+
+## Save & Quit
+
+Save a match from the pause menu and pick it up later, even after restarting the game. **Continue Saved Game** shows Pre-Nuked with its own name and picture, and **Resume** puts you back in the intact neighborhood in the mode you saved.
+
+- **Pre-Nuked has its own save.** Regular Paradox Junction and Nuketown keep theirs, and none of them replaces another. (Nuketown needs version 1.3 for this.)
+- **Finish your first round before you save.** The game saves at the end of each round.
+- **Keep the mod on** to see your Pre-Nuked save.
+- **Have a save from 1.1?** It still shows up and resumes. When you save that match again, it moves to Pre-Nuked's own save. The old one stays in the list as "(old save)" until a regular Paradox Junction save replaces it.
+- **Have a save from 1.0?** Same as above, but leave the old `pre_nuked_stock_save` folder and its setting alone until you've resumed that match and saved it again. After that you can delete the folder.
+
+## What's new
+
+**1.2**
+- Pre-Nuked has its own save. It no longer shares one with regular Paradox Junction and Nuketown.
+- Smaller mushroom cloud pictures for the exfil finale. The 1.1 ones took long to load and could make the game crash while it starts.
+- Using Save & Quit before the first round is over now tells you to finish the round, instead of making an empty save.
+
+**1.1**
+- A successful exfil ends with a distant rocket, the impact cutscene and an animated mushroom cloud behind the scoreboard.
+- Save & Quit is part of the mod. Pre-Nuked Save Identity isn't needed anymore.
 
 ## Screenshots
 
@@ -49,26 +71,24 @@ Get the zip from **[Releases](https://github.com/DellxCell/Pre-Nuked/releases)**
 
 ## Install
 
-**From the Kronos Workshop:** once it's approved, install both **Pre-Nuked** and **Pre-Nuked Save Identity**.
+**From the Kronos Workshop:** find Pre-Nuked and install it. If you already have it, press **UPDATE** when 1.2 shows up.
 
 **By hand:**
 
-1. Download **[Pre-Nuked-1.0.zip](https://github.com/DellxCell/Pre-Nuked/releases/download/v1.0/Pre-Nuked-1.0.zip)** from the [latest release](https://github.com/DellxCell/Pre-Nuked/releases/latest).
+1. Download **[Pre-Nuked-1.2.zip](https://github.com/DellxCell/Pre-Nuked/releases/download/v1.2/Pre-Nuked-1.2.zip)** from the [latest release](https://github.com/DellxCell/Pre-Nuked/releases/latest).
 2. Close Black Ops 7 and KronosLauncher completely.
-3. Extract the zip into `C:\Kronos\cod25\kronos\mods`. You should end up with two folders there: `pre_nuked` (with `mod.json` and the `scripts`, `lua` and `images` folders) and `pre_nuked_stock_save` (with just a `mod.json`).
-4. Launch the game through Kronos as usual.
+3. If you're updating, delete the old `C:\Kronos\cod25\kronos\mods\pre_nuked` folder first, so its old pictures are gone. Your saves aren't in it.
+4. Extract the zip into `C:\Kronos\cod25\kronos\mods`. You should end up with the folder `pre_nuked` there, with `mod.json` and the `scripts`, `lua` and `images` folders.
+5. Launch the game through Kronos as usual.
 
 The release also lists the mod's files one by one, without folders. Those are for the Kronos Workshop, which puts each file in its folder for you. To install by hand, use the zip.
 
 > [!NOTE]
-> Pre-Nuked is a Kronos mod in its own folder. It doesn't replace any Kronos or game files, so nothing shows as "Outdated" in the launcher, and no DLLs or system files are involved. To remove it, delete `C:\Kronos\cod25\kronos\mods\pre_nuked` and `C:\Kronos\cod25\kronos\mods\pre_nuked_stock_save`.
-
-> [!IMPORTANT]
-> **Pre-Nuked Save Identity** has no gameplay of its own. Pre-Nuked and regular Paradox Junction use the same save slot, and Pre-Nuked turns Save Identity on and off to remember which of the two the save belongs to. Leave it installed and don't switch it yourself.
+> Pre-Nuked is a Kronos mod in its own folder. It doesn't replace any Kronos or game files, so nothing shows as "Outdated" in the launcher, and no DLLs or system files are involved. To remove it, delete `C:\Kronos\cod25\kronos\mods\pre_nuked`.
 
 ## Known issues
 
-- No known issues in 1.0. If you find one, open an [issue](https://github.com/DellxCell/Pre-Nuked/issues).
+- No known issues in 1.2. If you find one, open an [issue](https://github.com/DellxCell/Pre-Nuked/issues).
 
 ---
 

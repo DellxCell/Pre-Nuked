@@ -304,6 +304,9 @@ function stage_pre_nuked_warheads()
 
     camera_origin = ( 77200, -32680, 410 );
     camera = spawn( "script_model", camera_origin );
+    // Without a camera the players keep their own view.
+    if ( !isdefined( camera ) )
+        return;
     level.pre_nuked_exfil_camera = camera;
     camera setmodel( "tag_origin" );
     camera.angles = vectortoangles( ( 78100, -30850, 480 ) - camera_origin );
@@ -435,9 +438,9 @@ function clean_pre_nuked_exfil_finale()
     {
         if ( !isdefined( player ) )
             continue;
-        if ( player.pre_nuked_exfil_movie_requested )
+        if ( istrue( player.pre_nuked_exfil_movie_requested ) )
             player stopcinematicforplayer( 0, 1 );
-        if ( player.pre_nuked_exfil_camera )
+        if ( istrue( player.pre_nuked_exfil_camera ) )
             player cameraunlink();
     }
     if ( isdefined( level.pre_nuked_exfil_camera ) )
@@ -571,7 +574,7 @@ function setup_pre_nuked()
     level thread prepare_cinematic_anchor( "tag_align_culdesac_cinematic", ( 55576, -31160, -112 ) );
     level thread prepare_initial_slots();
     level thread redirect_opening_trinity_slots();
-    nengine_store_set( "pre_nuked", "version", "1.0" );
+    nengine_store_set( "pre_nuked", "version", "1.2" );
     nengine_store_set( "pre_nuked", "status", "waiting_for_spawn_markers" );
     nengine_store_save( "pre_nuked", "runtime" );
     // Survival adds the shipped "future" record to this dictionary during main().
@@ -1193,6 +1196,11 @@ function past_pap_quest( landing, angles, offset )
     if ( !isdefined( truck ) )
     {
         truck = spawn( "script_model", ( 77495, -31567, -128 ) );
+        if ( !isdefined( truck ) )
+        {
+            pap_stage( "truck_missing" );
+            return;
+        }
         truck setmodel( "veh_sat_zm_truck_mil_us_truck_large_fxanim" );
         truck.angles = ( 2.88, -49.456, 0 );
     }
@@ -1218,9 +1226,12 @@ function past_pap_quest( landing, angles, offset )
         return;
     }
     suspended = spawn( "script_model", ( 53696.1, -33060.3, 300 ) + offset );
-    suspended setmodel( "sat_zm_pap_clean_fxanim" );
-    suspended.angles = angles;
-    suspended notsolid();
+    if ( isdefined( suspended ) )
+    {
+        suspended setmodel( "sat_zm_pap_clean_fxanim" );
+        suspended.angles = angles;
+        suspended notsolid();
+    }
     level.pre_nuked_knots = knots.size;
     namespace_6434f4d7be44b03d::function_2b996342b152b257( &pap_knot_damage );
     foreach ( knot in knots )
@@ -1228,9 +1239,11 @@ function past_pap_quest( landing, angles, offset )
     pap_stage( "shoot_knots" );
     while ( level.pre_nuked_knots > 0 )
         waitframe();
-    suspended function_76f2d24725300b2a( landing, 1.5 );
+    if ( isdefined( suspended ) )
+        suspended function_76f2d24725300b2a( landing, 1.5 );
     wait 1.5;
-    suspended delete();
+    if ( isdefined( suspended ) )
+        suspended delete();
     if ( isdefined( level.pre_nuked_standard ) )
     {
         // What Survival's landing call does with its POI record: the marker
@@ -1356,11 +1369,14 @@ function fallback_spare()
     keys_note( "fallback_spot_defined", isdefined( spot ) ? 1 : 0 );
     prop = spawn( "script_model", spot );
     keys_note( "fallback_spawned", isdefined( prop ) ? 1 : 0 );
-    prop.angles = ( 3, -23, -84 );
-    prop setmodel( %"sat_zm_quest_mantis_papq_truck_keys" );
-    prop notsolid();
+    // Without the model the spot still works, and its marker shows where it is.
     if ( isdefined( prop ) )
+    {
+        prop.angles = ( 3, -23, -84 );
+        prop setmodel( %"sat_zm_quest_mantis_papq_truck_keys" );
+        prop notsolid();
         keys_note( "fallback_origin", prop.origin );
+    }
     collector = undefined;
     while ( !isdefined( collector ) && !isdefined( level.pre_nuked_keys_collected ) )
     {
@@ -1371,7 +1387,8 @@ function fallback_spare()
         }
         wait 0.05;
     }
-    prop delete();
+    if ( isdefined( prop ) )
+        prop delete();
     if ( isdefined( level.pre_nuked_keys_collected ) )
         return;
     level.pre_nuked_keys_collected = 1;
@@ -1420,13 +1437,14 @@ function setup_standard( mode )
 {
     level.pre_nuked_opening_mode = mode;
     begin_spawn_timing();
+    level thread watch_first_checkpoint();
     nengine_store_set( "pre_nuked", "intel_filter", "registered" );
     namespace_60b3bdcc70f79fc6::function_de57f49b8df192cc( #"hash_faeaf28f43731257", #"hash_f21e61b24dd07f00", &exclude_intel_collectible );
     level.pre_nuked_standard = 1;
     nengine_store_set( "pre_nuked", "enable_mantis_sq", getdvar( @"hash_bb9c6e9d56b8b577", "unknown" ) );
     nengine_store_set( "pre_nuked", "enable_mantis_mq", getdvar( @"hash_bb70729d568857dd", "unknown" ) );
     level.pre_nuked_transfers = 0;
-    nengine_store_set( "pre_nuked", "version", "1.0" );
+    nengine_store_set( "pre_nuked", "version", "1.2" );
     nengine_store_set( "pre_nuked", "mode", mode );
     nengine_store_set( "pre_nuked", "status", mode + "_selected" );
     nengine_store_set( "pre_nuked", "past_zones_enabled", -1 );
@@ -1453,6 +1471,44 @@ function setup_standard( mode )
     level thread standard_rampage();
     level thread watch_enemy_timeline();
     level callback::add( #"player_spawned", &standard_spawned );
+}
+
+// 1.2: is there something to save yet? The game fills its save when a round
+// ends, so a Save & Quit before that writes an empty one over a good one. The
+// mod's Lua refuses it while pre_nuked_save_ready is 0. A match started from a
+// saved game has that save already.
+function watch_first_checkpoint()
+{
+    level endon( #"game_ended" );
+    setdvar( @"pre_nuked_save_ready", "0" );
+    nengine_store_set( "pre_nuked", "save_ready", 0 );
+    first_round = undefined;
+    while ( true )
+    {
+        if ( checkpoint_has_round() )
+            break;
+        // Should the save not answer, a finished round is enough.
+        if ( isdefined( level.pre_nuked_first_spawn ) && isdefined( level.round_number ) && level.round_number >= 1 )
+        {
+            if ( !isdefined( first_round ) )
+                first_round = level.round_number;
+            if ( level.round_number > first_round )
+                break;
+        }
+        wait 0.5;
+    }
+    setdvar( @"pre_nuked_save_ready", "1" );
+    nengine_store_set( "pre_nuked", "save_ready", 1 );
+    nengine_store_save( "pre_nuked", "runtime" );
+}
+
+// The same test as Kronos' own Cursed Survival save.
+function checkpoint_has_round()
+{
+    if ( !function_fadc83555f3e1fe8() )
+        return false;
+    saved_round = function_bf58d097edbbe69a( "save", "round_num" );
+    return isdefined( saved_round ) && saved_round >= 1;
 }
 
 // The Cursed Lucky Egg event picks a Mr. Peeks marker at random. Its target
@@ -1865,7 +1921,7 @@ function survival_keys_and_truck( truck, cab )
     level callback::add( #"hash_bc4ea9104977fb01", &register_spare_pickup );
     foreach ( player in level.players )
         player register_spare_pickup();
-    keys_note( "version", "1.0" );
+    keys_note( "version", "1.2" );
     keys_note( "spot_defined", isdefined( level.pre_nuked_spare_spot ) ? 1 : 0 );
     keys_note( "spot", level.pre_nuked_spare_spot );
     keys_note( "spot_z", level.pre_nuked_spare_spot[ 2 ] );
@@ -1904,7 +1960,7 @@ function survival_keys_and_truck( truck, cab )
 function standard_keys_and_truck( truck )
 {
     level endon( #"game_ended" );
-    keys_note( "version", "1.0" );
+    keys_note( "version", "1.2" );
     keys_note( "mode", "standard" );
     pap_stage( "waiting_for_native_keys" );
     record = undefined;

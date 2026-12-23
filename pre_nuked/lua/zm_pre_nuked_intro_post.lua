@@ -59,7 +59,7 @@ do
         if ok and type(value)=="number" then return value end
     end
 
-    local EXFIL_CLIP_FRAMES,EXFIL_CLIP_FPS=360,24
+    local EXFIL_CLIP_FRAMES,EXFIL_CLIP_FPS=180,12
     local EXFIL_LOOP_COLS,EXFIL_LOOP_ROWS=5,6
     local EXFIL_FRAME_WIDTH,EXFIL_FRAME_HEIGHT=768,432
 
